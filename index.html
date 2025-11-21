@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Pokemon Clicker</title>
+<style>
+body { font-family: Arial; margin:0; padding:0; background:#f0f8ff; user-select:none; }
+#game { display:flex; flex-direction:column; align-items:center; justify-content:center; margin-top:120px; }
+#score { font-size:24px; margin-top:10px; font-weight:bold; }
+#leaderboard { position:absolute; top:10px; right:10px; background:white; border:2px solid #333; padding:10px; border-radius:10px; max-width:200px; display:block; }
+table { width:100%; border-collapse:collapse; }
+th,td { border:1px solid #333; padding:5px; text-align:center; }
+.pokemon { cursor:pointer; max-width:100px; transition: transform 0.1s; margin:5px; display:inline-block; position:relative; }
+.locked { opacity:0.4; }
+.locked span { position:absolute; top:0; left:0; width:100%; text-align:center; font-size:10px; color:red; }
+.floating { position:absolute; font-weight:bold; color:green; animation:floatUp 1s ease-out forwards; pointer-events:none; }
+@keyframes floatUp { 0% {opacity:1; transform:translateY(0);} 100% {opacity:0; transform:translateY(-50px);} }
+/* Pikachu et Paramètres fixes en haut à gauche */
+#topLeft { position:fixed; top:10px; left:10px; display:flex; align-items:center; gap:10px; }
+#pikachu { width:80px; transition: transform 0.5s; cursor:pointer; }
+#settingsBtn { width:50px; height:50px; cursor:pointer; }
+#settingsPanel { position:fixed; top:70px; left:10px; background:white; border:2px solid #333; padding:10px; border-radius:10px; display:none; max-height:300px; overflow:auto; }
+#settingsPanel img { width:50px; cursor:pointer; margin:3px; transition: transform 0.1s; }
+#settingsPanel img:hover { transform:scale(1.2); }
+#crownMessage { position:fixed; bottom:10px; left:10px; font-size:20px; font-weight:bold; color:gold; z-index:1000; }
+</style>
+</head>
+<body>
+
+<div id="topLeft">
+    <img id="pikachu" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/25.png" alt="Pikachu">
+    <img id="settingsBtn" src="https://cdn-icons-png.flaticon.com/512/3524/3524659.png" alt="Paramètres">
+</div>
+
+<div id="settingsPanel"></div>
+
+<div id="game">
+    <h1>Pokemon Clicker ⚡</h1>
+    <div id="pokemons"></div>
+    <div id="score">Clics : 0</div>
+</div>
+
+<div id="leaderboard">
+    <h2>Leaderboard</h2>
+    <table>
+        <thead><tr><th>Pseudo</th><th>Score</th></tr></thead>
+        <tbody id="tableScores"></tbody>
+    </table>
+</div>
+
+<div id="crownMessage"></div>
+
+<script>
+const pokemonList = [
+    {id:25, name:"Pikachu", unlock:0},
+    {id:1, name:"Bulbasaur", unlock:20},
+    {id:4, name:"Charmander", unlock:50},
+    {id:7, name:"Squirtle", unlock:70},
+    {id:39, name:"Jigglypuff", unlock:100},
+    {id:52, name:"Meowth", unlock:150},
+    {id:133, name:"Eevee", unlock:200}
+];
+
+const pokemonSounds = {
+    25:"https://www.myinstants.com/media/sounds/pikachu.mp3",
+    1:"https://www.myinstants.com/media/sounds/bulbasaur.mp3",
+    4:"https://www.myinstants.com/media/sounds/charmander.mp3",
+    7:"https://www.myinstants.com/media/sounds/squirtle.mp3",
+    39:"https://www.myinstants.com/media/sounds/jigglypuff.mp3",
+    52:"https://www.myinstants.com/media/sounds/meowth.mp3",
+    133:"https://www.myinstants.com/media/sounds/eevee.mp3"
+};
+
+let score = 0;
+let pseudo = prompt("Entre ton pseudo :","Dresseur");
+let leaderboard = JSON.parse(localStorage.getItem("pokemonLeaderboard") || "[]");
+let activePokemon = 25;
+
+const scoreDisplay = document.getElementById("score");
+const tbody = document.getElementById("tableScores");
+const pokemonsDiv = document.getElementById("pokemons");
+const leaderboardDiv = document.getElementById("leaderboard");
+const pikachu = document.getElementById("pikachu");
+const settingsBtn = document.getElementById("settingsBtn");
+const settingsPanel = document.getElementById("settingsPanel");
+const crownMessage = document.getElementById("crownMessage");
+
+// Pikachu animation
+setInterval(()=>{
+    pikachu.style.transform="scale(1,1.2)";
+    setTimeout(()=>pikachu.style.transform="scale(1)",500);
+},1000);
+
+// Sauvegarde score
+function saveScore(){
+    if(!pseudo) return;
+    let existing = leaderboard.find(e=>e.pseudo===pseudo);
+    if(existing){
+        if(score>existing.score) existing.score=score;
+    } else {
+        leaderboard.push({pseudo:pseudo, score:score});
+    }
+    localStorage.setItem("pokemonLeaderboard",JSON.stringify(leaderboard));
+    displayLeaderboard();
+}
+
+// Affiche leaderboard + couronne
+function displayLeaderboard(){
+    leaderboard.sort((a,b)=>b.score-a.score);
+    tbody.innerHTML="";
+    leaderboard.slice(0,10).forEach((entry,index)=>{
+        let tr = document.createElement("tr");
+        tr.innerHTML = `<td>${entry.pseudo}</td><td>${entry.score}</td>`;
+        if(index===0) tr.style.backgroundColor="#ffd700";
+        else if(index===1) tr.style.backgroundColor="#c0c0c0";
+        else if(index===2) tr.style.backgroundColor="#cd7f32";
+        tbody.appendChild(tr);
+    });
+    // Couronne si tu es premier
+    if(leaderboard.length>0 && leaderboard[0].pseudo===pseudo){
+        crownMessage.textContent="👑 Vous êtes premier !";
+    } else {
+        crownMessage.textContent="";
+    }
+}
+
+// Toggle settings panel
+settingsBtn.addEventListener("click",()=>settingsPanel.style.display = settingsPanel.style.display==="none"?"block":"none");
+
+// Générer panel paramètres
+function generateSettingsPanel(){
+    settingsPanel.innerHTML="";
+    pokemonList.forEach(poke=>{
+        const img = document.createElement("img");
+        img.src=`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${poke.id}.png`;
+        if(score<poke.unlock) img.classList.add("locked");
+        const span = document.createElement("span");
+        span.textContent = score<poke.unlock?`Clics: ${poke.unlock}`:"";
+        img.appendChild(span);
+        img.addEventListener("click", ()=>{
+            if(score>=poke.unlock){
+                activePokemon = poke.id;
+                pikachu.src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${poke.id}.png`;
+                settingsPanel.style.display="none";
+            } else {
+                alert(`Tu dois avoir ${poke.unlock} clics pour débloquer ${poke.name}!`);
+            }
+        });
+        settingsPanel.appendChild(img);
+    });
+}
+
+// Générer Pokémon à cliquer
+function generatePokemons(){
+    pokemonsDiv.innerHTML="";
+    for(let i=0;i<10;i++){
+        const poke = pokemonList[Math.floor(Math.random()*pokemonList.length)];
+        const img = document.createElement("img");
+        img.src=`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${poke.id}.png`;
+        img.className="pokemon";
+        const audio = new Audio(pokemonSounds[poke.id]);
+        img.addEventListener("click",(e)=>{
+            score++;
+            scoreDisplay.textContent="Clics : "+score;
+            audio.currentTime=0; audio.play();
+            img.style.transform="scale(1.2)";
+            setTimeout(()=>img.style.transform="scale(1)",50);
+            const float = document.createElement("div");
+            float.className="floating";
+            float.style.left=e.clientX+"px";
+            float.style.top=e.clientY+"px";
+            float.textContent="+1";
+            document.body.appendChild(float);
+            setTimeout(()=>float.remove(),1000);
+            saveScore();
+            generateSettingsPanel();
+        });
+        pokemonsDiv.appendChild(img);
+    }
+}
+
+generateSettingsPanel();
+generatePokemons();
+displayLeaderboard();
+</script>
+
+</body>
+</html>
